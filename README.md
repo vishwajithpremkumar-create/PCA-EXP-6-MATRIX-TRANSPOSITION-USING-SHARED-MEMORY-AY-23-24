@@ -1,9 +1,9 @@
 # PCA-EXP-6-MATRIX-TRANSPOSITION-USING-SHARED-MEMORY-AY-23-24
-<h3>AIM:</h3>
-<h3>ENTER YOUR NAME</h3>
-<h3>ENTER YOUR REGISTER NO</h3>
-<h3>EX. NO</h3>
-<h3>DATE</h3>
+<h3>AIM:</h3> To perform Matrix Multiplication using Transposition using shared memory.
+<h3>ENTER YOUR NAME</h3> VISHWAJITH P
+<h3>ENTER YOUR REGISTER NO</h3> 212225220122
+<h3>EX. NO</h3> 6
+<h3>DATE</h3> 1/12/26
 <h1> <align=center> MATRIX TRANSPOSITION USING SHARED MEMORY </h3>
   Implement Matrix transposition using GPU Shared memory.</h3>
 
@@ -61,10 +61,130 @@ Google Colab with NVCC Compiler
 16. End of Algorithm
 
 ## PROGRAM:
-TYPE YOUR CODE HERE
+```
+#include <stdio.h>
+#include <cuda_runtime.h>
 
+#define BDIMX 4
+#define BDIMY 4
+
+__global__ void setRowReadRow(int *C)
+{
+    __shared__ int tile[BDIMY][BDIMX];
+
+    int idx = threadIdx.y * blockDim.x + threadIdx.x;
+
+    tile[threadIdx.y][threadIdx.x] = idx;
+
+    __syncthreads();
+
+    C[idx] = tile[threadIdx.y][threadIdx.x];
+}
+
+__global__ void setRowReadCol(int *C)
+{
+    __shared__ int tile[BDIMY][BDIMX];
+
+    int idx = threadIdx.y * blockDim.x + threadIdx.x;
+
+    tile[threadIdx.y][threadIdx.x] = idx;
+
+    __syncthreads();
+
+    C[idx] = tile[threadIdx.x][threadIdx.y];
+}
+
+int main()
+{
+    int size = BDIMX * BDIMY;
+
+    int *d_C;
+    int *gpuRef;
+
+    gpuRef = (int *)malloc(size * sizeof(int));
+
+    cudaMalloc((void **)&d_C, size * sizeof(int));
+
+    dim3 block(BDIMX, BDIMY);
+    dim3 grid(1, 1);
+
+    cudaEvent_t start, stop;
+    float elapsedTime;
+
+    cudaEventCreate(&start);
+    cudaEventCreate(&stop);
+
+    cudaMemset(d_C, 0, size * sizeof(int));
+
+    cudaEventRecord(start);
+
+    setRowReadRow<<<grid, block>>>(d_C);
+
+    cudaEventRecord(stop);
+    cudaEventSynchronize(stop);
+
+    cudaEventElapsedTime(&elapsedTime, start, stop);
+
+    cudaMemcpy(gpuRef, d_C, size * sizeof(int),
+               cudaMemcpyDeviceToHost);
+
+    printf("setRowReadRow Output:\n");
+
+    for (int i = 0; i < BDIMY; i++)
+    {
+        for (int j = 0; j < BDIMX; j++)
+        {
+            printf("%d ", gpuRef[i * BDIMX + j]);
+        }
+        printf("\n");
+    }
+
+    printf("setRowReadRow Elapsed Time: %f ms\n", elapsedTime);
+
+    cudaMemset(d_C, 0, size * sizeof(int));
+
+    cudaEventRecord(start);
+
+    setRowReadCol<<<grid, block>>>(d_C);
+
+    cudaEventRecord(stop);
+    cudaEventSynchronize(stop);
+
+    cudaEventElapsedTime(&elapsedTime, start, stop);
+
+    cudaMemcpy(gpuRef, d_C, size * sizeof(int),
+               cudaMemcpyDeviceToHost);
+
+    printf("\nsetRowReadCol Output:\n");
+
+    for (int i = 0; i < BDIMY; i++)
+    {
+        for (int j = 0; j < BDIMX; j++)
+        {
+            printf("%d ", gpuRef[i * BDIMX + j]);
+        }
+        printf("\n");
+    }
+
+    printf("setRowReadCol Elapsed Time: %f ms\n", elapsedTime);
+
+    cudaFree(d_C);
+    free(gpuRef);
+
+    cudaEventDestroy(start);
+    cudaEventDestroy(stop);
+
+    cudaDeviceReset();
+
+    return 0;
+}
+```
 ## OUTPUT:
-SHOW YOUR OUTPUT HERE
 
+<img width="680" height="462" alt="Screenshot 2026-12-01 192355" src="https://github.com/user-attachments/assets/d719e42b-ad3e-45fa-bda1-72da1d9364fc" />
+
+ 
 ## RESULT:
-Thus the program has been executed by using CUDA to transpose a matrix. It is observed that there are variations shared memory and global memory implementation. The elapsed times are recorded as _______________.
+
+Thus the program has been executed by using CUDA to transpose a matrix. It is observed that there are variations shared memory and global memory implementation. The elapsed times are recorded as 96.898941 ms and 0.044192 ms, respectively. It is observed that different shared memory access patterns result in variations in execution time.
+
